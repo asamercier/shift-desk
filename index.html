@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="icons/app-icon.svg" type="image/svg+xml">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <script>try{if(localStorage.getItem('fc-kiosk')==='1')document.documentElement.classList.add('kioskBoot')}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -351,7 +352,9 @@ html.kioskBoot header.top,html.kioskBoot main,html.kioskBoot #modalHost{visibili
 .vcBtn{position:fixed;right:18px;bottom:18px;z-index:35;display:flex;align-items:center;gap:8px;background:#f2b134;color:#14182a;border:0;border-radius:999px;padding:14px 20px;font:inherit;font-weight:800;font-size:17px;box-shadow:0 4px 16px rgba(0,0,0,.28);cursor:pointer}
 .vcBtn svg{width:24px;height:24px}
 /* Small round mic button: no word on it (screen readers still hear "Speak: voice control") */
-.vcBtn{width:52px;height:52px;padding:0;justify-content:center}.vcBtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.vcBtn.on{background:#1b2a4a;color:#f2b134;outline:3px solid #f2b134}
+.vcBtn{width:52px;height:52px;padding:0;justify-content:center}
+/* The Floor Call character on the voice button: a different face for each moment */
+.vcBtn{background:#14182a;outline:2px solid #f2b134}.vcBtn .vcFace{width:46px;height:46px;display:block;pointer-events:none}.vcBtn.on{background:#1b2a4a;outline:3px solid #f2b134}.vcBtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.vcBtn.on{background:#1b2a4a;color:#f2b134;outline:3px solid #f2b134}
 .vcPanel{position:fixed;right:18px;bottom:86px;z-index:36;width:min(430px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto;background:var(--card);color:var(--ink);border:2px solid #f2b134;border-radius:18px;padding:14px;box-shadow:0 10px 32px rgba(0,0,0,.3)}
 .vcHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.vcHead b{font-size:17px}
 .vcX{background:none;border:0;color:var(--muted);font-size:26px;line-height:1;cursor:pointer;padding:0 4px}
@@ -519,7 +522,7 @@ html.kioskBoot header.top,html.kioskBoot main,html.kioskBoot #modalHost{visibili
 <div id="modalHost"></div>
 <div id="kiosk" class="kiosk hide" aria-label="Clock-in screen"><div class="kTop"><div><div class="kTime" id="kTime"></div><div class="kDate" id="kDate"></div></div><div class="kVenue" id="kVenue"></div><button class="kExit" id="kExit">Exit</button></div><p class="kHint">Tap your name to clock in or out</p><div class="kGrid" id="kGrid"></div><div class="kOthers"><button id="kMore">Not on today's rota? Show everyone</button></div><div id="kPad" class="kPadBack hide"></div></div>
 <div class="toast" id="toast"></div>
-<button id="vcBtn" class="vcBtn" aria-label="Speak: voice control" aria-expanded="false" aria-controls="vcPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Speak</span></button>
+<button id="vcBtn" class="vcBtn" aria-label="Speak: voice control" aria-expanded="false" aria-controls="vcPanel"><img class="vcFace" id="vcFace" src="icons/face-hello.svg" alt=""><span>Speak</span></button>
 <div id="vcPanel" class="vcPanel hide" role="dialog" aria-label="Voice control"><div class="vcHead"><b>Voice control</b><span class="btns"><button class="btn ghost sm" id="vcHelp">What can I say?</button><button class="vcX" id="vcClose" aria-label="Close voice control">×</button></span></div><div class="vcRow"><button class="vcMic" id="vcMic" aria-label="Start listening"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input id="vcIn" placeholder="Say or type: Who&#39;s on tonight" autocomplete="off" aria-label="Type a voice command"><button class="btn sm" id="vcGo">Go</button></div><p class="vcState note" id="vcState" role="status"></p><p class="vcHeard" id="vcHeard"></p><div class="vcOut" id="vcOut" aria-live="polite"></div><div class="btns hide" id="vcConfirm"><button class="btn" id="vcYes">Yes</button><button class="btn ghost" id="vcNo">No</button></div></div>
 
 <script>
@@ -1546,7 +1549,7 @@ const vcTime=s=>s.start&&s.end?s.start+' to '+s.end:'';
 const vcWeekHrs=(sid,d)=>{const days=weekDays(monday(d));return db.shifts.filter(s=>s.staffId===sid&&days.includes(s.date)).reduce((a,s)=>a+wh(s),0)};
 function vcOverlap(s,tpl){if(!tpl)return true;if(s.tpl===tpl.id)return true;if(!s.start||!tpl.start)return false;const m=x=>{const[h,mm]=x.split(':').map(Number);return h*60+mm};let a=m(s.start),b=m(s.end),c=m(tpl.start),e=m(tpl.end);if(b<=a)b+=1440;if(e<=c)e+=1440;return a<e&&c<b}
 
-function vcSay(text,opts={}){const o=$('vcOut');if(o){o.textContent=text;o.classList.toggle('ask',!!opts.ask)}
+function vcSay(text,opts={}){setTimeout(vcFaceSync,0);const o=$('vcOut');if(o){o.textContent=text;o.classList.toggle('ask',!!opts.ask)}
   $('vcConfirm')?.classList.toggle('hide',!opts.ask);if(VC.spoke&&vcPref('speak',true))vcTalk(text)}
 // Pick the nicest voice on the device: Irish English first, then British, and the better-quality versions (Enhanced, Premium, Natural) first.
 const VC_ODD_VOICES=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|jester|junior|kathy|organ|pipe organ|princess|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)/i;
@@ -1559,7 +1562,10 @@ function vcHearAnswer(text){clearTimeout(VC.askT);if(VC.spoke)VC.askT=setTimeout
 function vcAsk(text,fn){VC.pending=fn;VC.pendingDb=db;vcSay(text+' Yes or no?',{ask:true});vcHearAnswer(text)}
 // After a rota change, show the week it happened in, so the change is on screen.
 function vcSeeDay(d){try{if(monday(d)!==week){week=monday(d);mDay=d;sel.days.clear()}}catch(e){}}
-function vcDone(what,said){VC.last=what;VC.lastSnap=undoSnap;save();refreshAll();if(!$('tonight').classList.contains('hide'))loadNight();toast(what+'. Say UNDO to take it back',true);vcSay(said||'Done. Say Undo to take it back.')}
+// The character's face: Hello when idle, Listening while the mic is on, Talking while it asks Yes or no, Done for a moment after a change.
+function vcFaceSync(){const f=$('vcFace');if(!f||(VC.faceHold||0)>Date.now())return;const k=VC.listening?'curious':VC.pending?'talking':'hello';if(f.dataset.k!==k){f.dataset.k=k;f.src='icons/face-'+k+'.svg'}}
+function vcFaceDone(){const f=$('vcFace');if(!f)return;VC.faceHold=Date.now()+2500;f.dataset.k='done';f.src='icons/face-done.svg';clearTimeout(VC.faceT);VC.faceT=setTimeout(()=>{VC.faceHold=0;vcFaceSync()},2600)}
+function vcDone(what,said){vcFaceDone();VC.last=what;VC.lastSnap=undoSnap;save();refreshAll();if(!$('tonight').classList.contains('hide'))loadNight();toast(what+'. Say UNDO to take it back',true);vcSay(said||'Done. Say Undo to take it back.')}
 function vcNight(){const d=today();db.nights[d]=db.nights[d]||{};return db.nights[d]}
 const VC_NUMW={zero:0,oh:0,one:1,won:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,ate:8,nine:9,ten:10};
 const vcNum=s=>s==null?NaN:/^\d/.test(s)?+s.replace(/,/g,''):(VC_NUMW[s]??NaN);
@@ -1655,7 +1661,7 @@ async function vcEngine(){if(!VC_SR)return{mode:'none'};const langs=[...new Set(
   }catch(e){}}
   if(VC.dl)return{mode:'blocked',lang:loc()};
   return{mode:vcPref('cloud',false)?'cloud':'blocked',lang:loc()}}
-function vcState(msg){const b=$('vcMic'),s=$('vcState');if(b){b.classList.toggle('on',VC.listening);b.setAttribute('aria-label',VC.listening?'Stop listening':'Start listening')}$('vcBtn')?.classList.toggle('on',VC.listening);const bl=$('vcBtn')?.querySelector('span');if(bl)bl.textContent=VC.listening?'Listening…':'Speak';if(s)s.textContent=msg!=null?msg:VC.listening?'Listening… start with a control word.':'Tap the mic, or type in the box.'}
+function vcState(msg){setTimeout(vcFaceSync,0);const b=$('vcMic'),s=$('vcState');if(b){b.classList.toggle('on',VC.listening);b.setAttribute('aria-label',VC.listening?'Stop listening':'Start listening')}$('vcBtn')?.classList.toggle('on',VC.listening);const bl=$('vcBtn')?.querySelector('span');if(bl)bl.textContent=VC.listening?'Listening…':'Speak';if(s)s.textContent=msg!=null?msg:VC.listening?'Listening… start with a control word.':'Tap the mic, or type in the box.'}
 async function vcListen(first){if(!VC.app.allowed())return;if(VC.listening){try{VC.rec.stop()}catch(e){}return}
   if(VC.starting)return;VC.starting=true;let eng;try{eng=await vcEngine()}finally{VC.starting=false}
   if($('vcPanel').classList.contains('hide'))return;if(first&&(eng.mode==='local'||eng.mode==='local-old'||eng.mode==='cloud'))vcSay('Your browser may ask to use the microphone. Tap Allow.');
@@ -1675,7 +1681,7 @@ function vcBlocked(){const o=$('vcOut');VC.pending=null;o.classList.remove('ask'
     vcState(ok?'Speech pack ready. Tap the mic.':'The download didn\'t finish. Try again later, or type in the box.');if(ok)o.textContent=''};
   if($('vcCloudOn'))$('vcCloudOn').onclick=()=>{vcSetPref('cloud',true);if($('vcCloud'))$('vcCloud').checked=true;o.textContent='Online speech is on. Tap the mic.';vcState()}}
 function vcOpen(){if(!VC.app.allowed())return vcSync();$('vcPanel').classList.remove('hide');$('vcBtn').setAttribute('aria-expanded','true');vcState();if(!$('vcOut').textContent)vcChips();setTimeout(()=>$(matchMedia('(pointer:coarse)').matches?'vcMic':'vcIn').focus({preventScroll:true}),30)}
-function vcClose(){const was=!$('vcPanel').classList.contains('hide');$('vcPanel').classList.add('hide');if(was&&$('vcPanel').contains(document.activeElement))$('vcBtn').focus({preventScroll:true});$('vcBtn').setAttribute('aria-expanded','false');clearTimeout(VC.askT);if(VC.rec){const r=VC.rec;VC.rec=null;VC.listening=false;try{r.abort?r.abort():r.stop()}catch(e){}vcState()}if(VC.pending)$('vcOut').textContent='';VC.pending=null;$('vcConfirm').classList.add('hide')}
+function vcClose(){setTimeout(vcFaceSync,0);const was=!$('vcPanel').classList.contains('hide');$('vcPanel').classList.add('hide');if(was&&$('vcPanel').contains(document.activeElement))$('vcBtn').focus({preventScroll:true});$('vcBtn').setAttribute('aria-expanded','false');clearTimeout(VC.askT);if(VC.rec){const r=VC.rec;VC.rec=null;VC.listening=false;try{r.abort?r.abort():r.stop()}catch(e){}vcState()}if(VC.pending)$('vcOut').textContent='';VC.pending=null;$('vcConfirm').classList.add('hide')}
 function vcChips(){$('vcOut').classList.remove('ask');$('vcOut').innerHTML='<span class="note">Try:</span> '+VC.app.chips.map(x=>`<button class="vcChip" data-vc="${esc(x)}">${esc(x)}</button>`).join('')}
 function vcSync(){const ok=VC.app.allowed();$('vcBtn').classList.toggle('hide',!ok);if(!ok){if(!$('vcPanel').classList.contains('hide'))vcClose();if($('vhT'))closeModal()}}
 $('vcBtn').onclick=()=>{if($('vcPanel').classList.contains('hide')){vcOpen();vcListen()}else if(VC.listening)vcListen();else vcClose()};
