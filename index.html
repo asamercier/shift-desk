@@ -356,6 +356,9 @@ html.kioskBoot header.top,html.kioskBoot main,html.kioskBoot #modalHost{visibili
 /* The Floor Call character on the voice button: a different face for each moment */
 .vcBtn{background:#14182a;outline:2px solid #f2b134}.vcBtn .vcFace{width:46px;height:46px;display:block;pointer-events:none}.vcBtn.on{background:#1b2a4a;outline:3px solid #f2b134}.vcBtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.vcBtn.on{background:#1b2a4a;color:#f2b134;outline:3px solid #f2b134}
 .vcPanel{position:fixed;right:18px;bottom:86px;z-index:36;width:min(430px,calc(100vw - 24px));max-height:min(70vh,560px);overflow:auto;background:var(--card);color:var(--ink);border:2px solid #f2b134;border-radius:18px;padding:14px;box-shadow:0 10px 32px rgba(0,0,0,.3)}
+/* Fades to see-through when you scroll or work elsewhere on the page; comes back when you touch it, speak, or it has something to say */
+.vcPanel{transition:opacity .25s}.vcPanel.ghost{opacity:.25}
+@media (prefers-reduced-motion: reduce){.vcPanel{transition:none}}
 .vcHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.vcHead b{font-size:17px}
 .vcX{background:none;border:0;color:var(--muted);font-size:26px;line-height:1;cursor:pointer;padding:0 4px}
 .vcRow{display:flex;gap:8px;align-items:center}.vcRow input{flex:1;min-width:0}
@@ -1549,7 +1552,7 @@ const vcTime=s=>s.start&&s.end?s.start+' to '+s.end:'';
 const vcWeekHrs=(sid,d)=>{const days=weekDays(monday(d));return db.shifts.filter(s=>s.staffId===sid&&days.includes(s.date)).reduce((a,s)=>a+wh(s),0)};
 function vcOverlap(s,tpl){if(!tpl)return true;if(s.tpl===tpl.id)return true;if(!s.start||!tpl.start)return false;const m=x=>{const[h,mm]=x.split(':').map(Number);return h*60+mm};let a=m(s.start),b=m(s.end),c=m(tpl.start),e=m(tpl.end);if(b<=a)b+=1440;if(e<=c)e+=1440;return a<e&&c<b}
 
-function vcSay(text,opts={}){setTimeout(vcFaceSync,0);const o=$('vcOut');if(o){o.textContent=text;o.classList.toggle('ask',!!opts.ask)}
+function vcSay(text,opts={}){vcSolid();setTimeout(vcFaceSync,0);const o=$('vcOut');if(o){o.textContent=text;o.classList.toggle('ask',!!opts.ask)}
   $('vcConfirm')?.classList.toggle('hide',!opts.ask);if(VC.spoke&&vcPref('speak',true))vcTalk(text)}
 // Pick the nicest voice on the device: Irish English first, then British, and the better-quality versions (Enhanced, Premium, Natural) first.
 const VC_ODD_VOICES=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|jester|junior|kathy|organ|pipe organ|princess|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)/i;
@@ -1597,11 +1600,11 @@ const VC_CMDS=[
       vcAsk(`Mark ${p.name} sick ${vcDayName(d)}?${sh.length?'':` ${n} has no shift that day.`}`,()=>{mark();
         if(sh.length)sh.forEach(s=>s.sick=true);else db.shifts.push({id:uid(),staffId:p.id,date:d,start:'',end:'',tpl:null,sick:true});
         vcSeeDay(d);VC.ctx={date:d,tpl:sh[0]&&sh[0].tpl?tplById(sh[0].tpl):null};vcDone(`${n} marked sick ${vcDayName(d)}`,`Done. ${n} is off sick. Say Who's free to find cover, or Undo to take it back.`)})})}},
- {word:'SHOW',test:t=>/^(show|so|shoe|sure|open|go to|go|take me to)\b/.test(t)||/^(the |my )?(rota|rotor|roter|router|roster|tonight|report|reports|hours|team|teams|teens|staff|settings)$/.test(t)||/^(the )?(next|last|previous|this) week$/.test(t),run(t){
+ {word:'SHOW',test:t=>/^(show|so|shoe|sure|open|go to|go|take me to)\b/.test(t)||/^(the |my )?(rota|rotor|roter|router|roster|roller|tonight|report|reports|hours|team|teams|teens|staff|settings)$/.test(t)||/^(the )?(next|last|previous|this) week$/.test(t),run(t){
     const wk=t.match(/\b(next|last|previous|this) week\b/);
     if(/^(show|so|shoe|sure)\b/.test(t)&&vcPeople(t).ps.length&&!wk&&!/\b(rota|report|hours|team|stock|settings)\b/.test(t))return vcWhen(t);
     if(wk){showTab('rota');$('thisWk').click();if(wk[1]!=='this')$(wk[1]==='next'?'nextWk':'prevWk').click();return vcSay(`Rota: ${wk[1]==='previous'?'last':wk[1]} week.`)}
-    const P=[[/\b(rota|rotor|roter|router|roster|schedule)\b/,'rota','Rota'],[/\b(tonight|numbers|incidents?)\b/,'tonight','Tonight'],[/\breport\b/,'report','Report'],[/\b(hours|ours|payroll|week)\b/,'week','Hours'],[/\b(teams?|teens?|staff)\b/,'team','Team'],[/\b(stock|stuck|order)\b/,'stock','Stock'],[/\b(settings|setup|set up)\b/,'setup','Settings']];
+    const P=[[/\b(rota|rotas|rotor|roter|router|roster|schedule|roller|rolla|rotter)\b/,'rota','Rota'],[/\b(tonight|numbers|incidents?)\b/,'tonight','Tonight'],[/\breport\b/,'report','Report'],[/\b(hours|ours|payroll|week)\b/,'week','Hours'],[/\b(teams?|teens?|staff)\b/,'team','Team'],[/\b(stock|stuck|order)\b/,'stock','Stock'],[/\b(settings|setup|set up)\b/,'setup','Settings']];
     const hit=P.find(x=>x[0].test(t));if(hit){showTab(hit[1]);return vcSay(hit[2]+'.')}
     vcSay('Show what? Say Show, then rota, tonight, report, hours, team, stock or settings.')}},
  {word:"WHEN'S",test:t=>/^(when|wen|one) is\b/.test(t)||/^when\b/.test(t)||/^what days\b/.test(t),run(t){vcWhen(t)}},
@@ -1681,11 +1684,17 @@ function vcBlocked(){const o=$('vcOut');VC.pending=null;o.classList.remove('ask'
     vcState(ok?'Speech pack ready. Tap the mic.':'The download didn\'t finish. Try again later, or type in the box.');if(ok)o.textContent=''};
   if($('vcCloudOn'))$('vcCloudOn').onclick=()=>{vcSetPref('cloud',true);if($('vcCloud'))$('vcCloud').checked=true;o.textContent='Online speech is on. Tap the mic.';vcState()}}
 function vcOpen(){if(!VC.app.allowed())return vcSync();$('vcPanel').classList.remove('hide');$('vcBtn').setAttribute('aria-expanded','true');vcState();if(!$('vcOut').textContent)vcChips();setTimeout(()=>$(matchMedia('(pointer:coarse)').matches?'vcMic':'vcIn').focus({preventScroll:true}),30)}
+function vcSolid(){$('vcPanel')?.classList.remove('ghost')}
+function vcGhost(){const p=$('vcPanel');if(!p||p.classList.contains('hide')||VC.pending||VC.listening||p.contains(document.activeElement))return;p.classList.add('ghost')}
 function vcClose(){setTimeout(vcFaceSync,0);const was=!$('vcPanel').classList.contains('hide');$('vcPanel').classList.add('hide');if(was&&$('vcPanel').contains(document.activeElement))$('vcBtn').focus({preventScroll:true});$('vcBtn').setAttribute('aria-expanded','false');clearTimeout(VC.askT);if(VC.rec){const r=VC.rec;VC.rec=null;VC.listening=false;try{r.abort?r.abort():r.stop()}catch(e){}vcState()}if(VC.pending)$('vcOut').textContent='';VC.pending=null;$('vcConfirm').classList.add('hide')}
 function vcChips(){$('vcOut').classList.remove('ask');$('vcOut').innerHTML='<span class="note">Try:</span> '+VC.app.chips.map(x=>`<button class="vcChip" data-vc="${esc(x)}">${esc(x)}</button>`).join('')}
 function vcSync(){const ok=VC.app.allowed();$('vcBtn').classList.toggle('hide',!ok);if(!ok){if(!$('vcPanel').classList.contains('hide'))vcClose();if($('vhT'))closeModal()}}
 $('vcBtn').onclick=()=>{if($('vcPanel').classList.contains('hide')){vcOpen();vcListen()}else if(VC.listening)vcListen();else vcClose()};
-$('vcMic').onclick=()=>vcListen();$('vcClose').onclick=()=>vcClose();$('vcHelp').onclick=()=>openVoiceHelp();
+$('vcMic').onclick=()=>vcListen();
+$('vcPanel').addEventListener('pointerenter',vcSolid);$('vcPanel').addEventListener('pointerdown',vcSolid);$('vcPanel').addEventListener('focusin',vcSolid);
+$('vcPanel').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')vcGhost()});
+document.addEventListener('pointerdown',e=>{if(!$('vcPanel').contains(e.target)&&!$('vcBtn').contains(e.target))setTimeout(vcGhost,0)},true);
+window.addEventListener('scroll',vcGhost,{passive:true,capture:true});$('vcClose').onclick=()=>vcClose();$('vcHelp').onclick=()=>openVoiceHelp();
 $('vcGo').onclick=()=>{const v=$('vcIn').value;if(!v.trim())return;VC.spoke=false;$('vcIn').value='';vcRun(v)};
 $('vcIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('vcGo').click()}});
 $('vcYes').onclick=()=>{VC.spoke=false;vcRun('yes')};$('vcNo').onclick=()=>{VC.spoke=false;vcRun('no')};
